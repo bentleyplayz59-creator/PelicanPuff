@@ -1,0 +1,10 @@
+{
+  "Name": "PelicanPuff",
+  "Author": "BentleyPlayz",
+  "Version": "0.1.0",
+  "Description": "Adds the PelicanPuff pocket gadget with a rechargeable charge meter, a Stardew-styled status panel, and Pierre's Day 1 welcome delivery.",
+  "UniqueID": "BentleyPlayz.PelicanPuff",
+  "EntryDll": "PelicanPuff.dll",
+  "MinimumApiVersion": "4.0.0",
+  "MinimumGameVersion": "1.6.0"
+}
