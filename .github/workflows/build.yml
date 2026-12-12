@@ -64,7 +64,7 @@ jobs:
           root = "release"
           assert os.listdir(root) == ["PelicanPuff"], os.listdir(root)
           mod = os.path.join(root, "PelicanPuff")
-          for rel in ("manifest.json", "PelicanPuff.dll", "assets/device.png"):
+          for rel in ("manifest.json", "PelicanPuff.dll", "assets/vape.png", "assets/battery.png"):
               assert os.path.isfile(os.path.join(mod, rel)), "missing " + rel
           manifest = json.load(open(os.path.join(mod, "manifest.json")))
           assert manifest["EntryDll"] == "PelicanPuff.dll", manifest["EntryDll"]
