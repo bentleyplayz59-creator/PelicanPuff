@@ -7,23 +7,22 @@ using StardewValley.Menus;
 
 namespace BentleyPlayz.PelicanPuff;
 
-/// <summary>Status panel opened by using the device: shows the charge meter and a Sparkle action.</summary>
+/// <summary>Read-only status panel for the vape: battery state, charge and spare batteries.</summary>
 internal sealed class PelicanPuffMenu : IClickableMenu
 {
-    private readonly Item device;
-    private ClickableComponent sparkleButton = new(new Rectangle(0, 0, 1, 1), "sparkle");
+    private readonly Item vape;
 
-    public PelicanPuffMenu(Item device)
+    public PelicanPuffMenu(Item vape)
         : base(0, 0, 0, 0, true)
     {
-        this.device = device;
+        this.vape = vape;
         this.Layout();
     }
 
     private void Layout()
     {
         this.width = Math.Min(700, Game1.uiViewport.Width - 64);
-        this.height = 420;
+        this.height = 460;
         this.xPositionOnScreen = (Game1.uiViewport.Width - this.width) / 2;
         this.yPositionOnScreen = (Game1.uiViewport.Height - this.height) / 2;
         this.upperRightCloseButton = new ClickableTextureComponent(
@@ -31,9 +30,6 @@ internal sealed class PelicanPuffMenu : IClickableMenu
             Game1.mouseCursors,
             new Rectangle(337, 494, 12, 12),
             4f);
-        this.sparkleButton = new ClickableComponent(
-            new Rectangle(this.xPositionOnScreen + (this.width - 280) / 2, this.yPositionOnScreen + this.height - 112, 280, 72),
-            "sparkle");
     }
 
     public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)
@@ -48,11 +44,7 @@ internal sealed class PelicanPuffMenu : IClickableMenu
             if (playSound)
                 Game1.playSound("bigDeSelect");
             this.exitThisMenu();
-            return;
         }
-
-        if (this.sparkleButton.containsPoint(x, y))
-            this.DoSparkle();
     }
 
     public override void receiveRightClick(int x, int y, bool playSound = true)
@@ -69,38 +61,26 @@ internal sealed class PelicanPuffMenu : IClickableMenu
         base.receiveKeyPress(key);
     }
 
-    /// <summary>A harmless cosmetic action that spends charge: a sound and a happy emote.</summary>
-    private void DoSparkle()
-    {
-        int charge = PuffItem.GetCharge(this.device);
-        if (charge < PuffItem.SparkleCost)
-        {
-            Game1.playSound("cancel");
-            Game1.addHUDMessage(new HUDMessage("Out of charge. It recharges over time and overnight.", 3));
-            return;
-        }
-
-        PuffItem.SetCharge(this.device, charge - PuffItem.SparkleCost);
-        Game1.playSound("dwoop");
-        Game1.player.doEmote(20);
-    }
-
     public override void draw(SpriteBatch b)
     {
         b.Draw(Game1.fadeToBlackRect, new Rectangle(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height), Color.Black * 0.5f);
         Game1.drawDialogueBox(this.xPositionOnScreen, this.yPositionOnScreen, this.width, this.height, false, true);
 
-        this.device.drawInMenu(b, new Vector2(this.xPositionOnScreen + 56, this.yPositionOnScreen + 56), 1f);
-        Utility.drawTextWithShadow(b, "PelicanPuff", Game1.dialogueFont, new Vector2(this.xPositionOnScreen + 140, this.yPositionOnScreen + 64), Game1.textColor);
+        int left = this.xPositionOnScreen + 56;
+        int top = this.yPositionOnScreen + 56;
+        this.vape.drawInMenu(b, new Vector2(left, top), 1f);
+        Utility.drawTextWithShadow(b, "PelicanPuff", Game1.dialogueFont, new Vector2(left + 84, top + 8), Game1.textColor);
 
-        int charge = PuffItem.GetCharge(this.device);
-        Utility.drawTextWithShadow(b, "Charge: " + charge + "%", Game1.smallFont, new Vector2(this.xPositionOnScreen + 56, this.yPositionOnScreen + 170), Game1.textColor);
-        PuffHud.DrawBar(b, new Rectangle(this.xPositionOnScreen + 56, this.yPositionOnScreen + 212, this.width - 112, 32), charge / (float)PuffItem.MaxCharge);
+        bool attached = PuffItem.HasBattery(this.vape);
+        int charge = PuffItem.GetCharge(this.vape);
+        string status = !attached ? "No battery attached" : charge <= 0 ? "Battery depleted" : "Battery: " + charge + "%";
+        Utility.drawTextWithShadow(b, status, Game1.smallFont, new Vector2(left, top + 110), Game1.textColor);
+        PuffHud.DrawBar(b, new Rectangle(left, top + 150, this.width - 112, 32), attached ? charge / (float)PuffItem.MaxCharge : 0f);
 
-        IClickableMenu.drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60), this.sparkleButton.bounds.X, this.sparkleButton.bounds.Y, this.sparkleButton.bounds.Width, this.sparkleButton.bounds.Height, Color.White, 4f, false);
-        string label = "Sparkle (-" + PuffItem.SparkleCost + ")";
-        Vector2 size = Game1.dialogueFont.MeasureString(label);
-        Utility.drawTextWithShadow(b, label, Game1.dialogueFont, new Vector2(this.sparkleButton.bounds.Center.X - size.X / 2f, this.sparkleButton.bounds.Center.Y - size.Y / 2f), Game1.textColor);
+        Utility.drawTextWithShadow(b, "Spare batteries: " + PuffItem.CountBatteries(Game1.player), Game1.smallFont, new Vector2(left, top + 206), Game1.textColor);
+
+        string help = Game1.parseText("Use it like any tool. When the battery is depleted, using it again swaps in a spare battery from your inventory. Pierre's store sells replacements.", Game1.smallFont, this.width - 112);
+        Utility.drawTextWithShadow(b, help, Game1.smallFont, new Vector2(left, top + 250), Game1.textColor);
 
         this.upperRightCloseButton?.draw(b);
         this.drawMouse(b);
