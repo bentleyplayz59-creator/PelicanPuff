@@ -1,0 +1,99 @@
+name: Build PelicanPuff
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up .NET 6
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Fetch SMAPI reference assemblies
+        continue-on-error: true
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: StardewModders/mod-reference-assemblies
+          ref: main
+          fetch-tags: false
+          fetch-depth: 1
+          path: __mod_ref_assemblies
+
+      - name: Install SMAPI reference assemblies
+        continue-on-error: true
+        run: |
+          mkdir --parents "$HOME/.steam/steam/steamapps/common"
+          mv __mod_ref_assemblies "$HOME/.steam/steam/steamapps/common/Stardew Valley"
+
+      - name: Restore and compile the SMAPI DLL
+        run: |
+          dotnet restore src/PelicanPuff.csproj
+          dotnet build src/PelicanPuff.csproj -c Release --no-restore
+
+      - name: Generate sprite assets
+        run: |
+          python -m pip install --upgrade pip pillow
+          python tools/generate_assets.py release/PelicanPuff/assets
+
+      - name: Assemble installable mod folder
+        run: |
+          mkdir -p release/PelicanPuff
+          cp mod/manifest.json release/PelicanPuff/manifest.json
+          cp src/bin/Release/net6.0/PelicanPuff.dll release/PelicanPuff/PelicanPuff.dll
+          find release -type f | sort
+
+      - name: Verify package structure (top-level PelicanPuff folder, no nested zip)
+        run: |
+          python - <<'PY'
+          import json, os, zipfile
+          from pathlib import PurePosixPath
+
+          root = "release"
+          assert os.listdir(root) == ["PelicanPuff"], os.listdir(root)
+          mod = os.path.join(root, "PelicanPuff")
+          for rel in ("manifest.json", "PelicanPuff.dll", "assets/device.png"):
+              assert os.path.isfile(os.path.join(mod, rel)), "missing " + rel
+          manifest = json.load(open(os.path.join(mod, "manifest.json")))
+          assert manifest["EntryDll"] == "PelicanPuff.dll", manifest["EntryDll"]
+          assert manifest["UniqueID"] == "BentleyPlayz.PelicanPuff"
+          dlls = [f for _, _, fs in os.walk(root) for f in fs if f.endswith(".dll")]
+          assert dlls == ["PelicanPuff.dll"], dlls
+          zips = [f for _, _, fs in os.walk(root) for f in fs if f.endswith(".zip")]
+          assert not zips, zips
+
+          # Dry-run the distributable ZIP exactly as a player would receive it.
+          tmp = os.path.join(os.environ["RUNNER_TEMP"], "PelicanPuff.zip")
+          with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+              for dirpath, _, files in os.walk(mod):
+                  for f in files:
+                      full = os.path.join(dirpath, f)
+                      z.write(full, os.path.relpath(full, root))
+          with zipfile.ZipFile(tmp) as z:
+              names = [n for n in z.namelist() if n.strip("/")]
+              roots = {PurePosixPath(n).parts[0] for n in names}
+              assert roots == {"PelicanPuff"}, roots
+              assert "PelicanPuff/manifest.json" in names
+              assert "PelicanPuff/PelicanPuff.dll" in names
+          print("Package structure OK:", sorted(names))
+          PY
+
+      - name: Upload installable mod (artifact root = PelicanPuff/)
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: PelicanPuff
+          path: release/
+          if-no-files-found: error
+          include-hidden-files: true
