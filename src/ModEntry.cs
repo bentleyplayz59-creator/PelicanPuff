@@ -60,7 +60,7 @@ internal sealed class ModEntry : Mod
                         Texture = PuffItem.VapeTexture,
                         SpriteIndex = 0,
                         MenuSpriteIndex = 0,
-                        SetProperties = new Dictionary<string, object> { ["IsEfficient"] = true }
+                        SetProperties = new Dictionary<string, string> { ["IsEfficient"] = "true" }
                     };
                 });
             }
